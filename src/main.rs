@@ -4,7 +4,7 @@ use nokhwa::{
 
 use minifb::{Key, Window, WindowOptions};
 
-use nalgebra::{DMatrix, SymmetricEigen};
+use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
 const N: usize = 30;
 const K: usize = 1;
@@ -74,6 +74,20 @@ fn main() {
             let mut order: Vec<usize> = (0..N).collect();
             order.sort_by(|&a, &b| eigen.eigenvalues[b].total_cmp(&eigen.eigenvalues[a]));
             let top_indices = &order[..K];
+
+            let largest_eigenvalue = eigen.eigenvalues[order[0]];
+            let mut background_weights = DVector::<f64>::zeros(N);
+
+            for &i in top_indices {
+                let lambda_i = eigen.eigenvalues[i];
+                if lambda_i <= largest_eigenvalue * 1e-10 {
+                    continue;
+                }
+
+                let v_i = eigen.eigenvectors.column(i);
+                let c_i = new_dots.dot(&v_i) / lambda_i;
+                background_weights.axpy(c_i, &v_i, 1.0);
+            }
         }
 
         window
