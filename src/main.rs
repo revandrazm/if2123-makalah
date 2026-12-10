@@ -8,6 +8,7 @@ use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
 const N: usize = 30;
 const K: usize = 1;
+const TAU: f64 = 30.0;
 
 fn main() {
     let mut camera = Camera::new(
@@ -32,6 +33,7 @@ fn main() {
     let mut rgb_bytes = vec![0u8; width * height * 3];
     let mut recent_frames = DMatrix::<f64>::zeros(width * height, N);
     let mut gram = DMatrix::<f64>::zeros(N, N);
+    let mut mask_buffer = vec![false; width * height];
 
     let mut next_column = 0;
     let mut stored_frames = 0;
@@ -87,6 +89,13 @@ fn main() {
                 let v_i = eigen.eigenvectors.column(i);
                 let c_i = new_dots.dot(&v_i) / lambda_i;
                 background_weights.axpy(c_i, &v_i, 1.0);
+            }
+
+            let background = &recent_frames * &background_weights;
+            let residual = recent_frames.column(newest) - &background;
+
+            for (mask, &residue) in mask_buffer.iter_mut().zip(residual.iter()) {
+                *mask = residue.abs() > TAU;
             }
         }
 
