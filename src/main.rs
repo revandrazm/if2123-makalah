@@ -1,5 +1,5 @@
 use nokhwa::{
-    Camera, pixel_format::{RgbFormat}, utils::{CameraIndex, RequestedFormat, RequestedFormatType, Resolution},
+    Camera, pixel_format::RgbFormat, utils::{CameraIndex, RequestedFormat, RequestedFormatType, Resolution},
 };
 
 use minifb::{Key, Window, WindowOptions};
@@ -9,46 +9,44 @@ use nalgebra::DMatrix;
 const N: usize = 30;
 
 fn main() {
-    let index = CameraIndex::Index(0);
-    let requested = RequestedFormat::new::<RgbFormat>(RequestedFormatType::HighestResolution(Resolution::new(640, 480)));
-    let mut camera = Camera::new(index, requested).unwrap();
+    let mut camera = Camera::new(
+        CameraIndex::Index(0),
+        RequestedFormat::new::<RgbFormat>(RequestedFormatType::HighestResolution(Resolution::new(640, 480)))
+    ).unwrap();
 
     let mut frame = camera.frame().unwrap();
-    let width = usize::try_from(frame.resolution().width()).unwrap();
-    let height = usize::try_from(frame.resolution().height()).unwrap();
+    let width = frame.resolution().width() as usize;
+    let height = frame.resolution().height() as usize;
 
-    let mut buffer = vec![0; width * height];
+    let mut display_buffer = vec![0; width * height];
 
     let mut window = Window::new(
         "Window - ESC to exit",
         width,
         height,
         WindowOptions::default(),
-    )
-    .unwrap_or_else(|e| {
-        panic!("{}", e);
-    });
+    ).unwrap();
 
     window.set_target_fps(60);
 
-    let mut raw_bytes = vec![0u8; width * height * 3];
+    let mut rgb_bytes = vec![0u8; width * height * 3];
     let mut recent_frames = DMatrix::<f64>::zeros(width * height, N);
 
-    let mut col = 0;
-    let mut filled = 0;
+    let mut next_column = 0;
+    let mut stored_frames = 0;
 
     camera.open_stream().unwrap();
 
     while window.is_open() && !window.is_key_down(Key::Escape) {
         frame = camera.frame().unwrap();
-        frame.decode_image_to_buffer::<RgbFormat>(&mut raw_bytes).unwrap();
+        frame.decode_image_to_buffer::<RgbFormat>(&mut rgb_bytes).unwrap();
 
-        let mut column = recent_frames.column_mut(col);
+        let mut current_frame_column = recent_frames.column_mut(next_column);
 
-        for ((rgb_pixel, display_pixel), gray_value) in raw_bytes
+        for ((rgb_pixel, display_pixel), gray_value) in rgb_bytes
             .chunks_exact(3)
-            .zip(buffer.iter_mut())
-            .zip(column.iter_mut())
+            .zip(display_buffer.iter_mut())
+            .zip(current_frame_column.iter_mut())
         {
             let red = u32::from(rgb_pixel[0]);
             let green = u32::from(rgb_pixel[1]);
@@ -58,13 +56,13 @@ fn main() {
             *display_pixel = (red << 16) | (green << 8) | blue;
         }
         
-        col = (col + 1) % N;
-        if filled < N {
-            filled += 1;
+        next_column = (next_column + 1) % N;
+        if stored_frames < N {
+            stored_frames += 1;
         }
 
         window
-            .update_with_buffer(&buffer, width, height)
+            .update_with_buffer(&display_buffer, width, height)
             .unwrap();
     }
 
