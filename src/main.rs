@@ -14,9 +14,8 @@ fn main() {
         RequestedFormat::new::<RgbFormat>(RequestedFormatType::HighestResolution(Resolution::new(640, 480)))
     ).unwrap();
 
-    let mut frame = camera.frame().unwrap();
-    let width = frame.resolution().width() as usize;
-    let height = frame.resolution().height() as usize;
+    let width = camera.resolution().width() as usize;
+    let height = camera.resolution().height() as usize;
 
     let mut display_buffer = vec![0; width * height];
 
@@ -31,6 +30,7 @@ fn main() {
 
     let mut rgb_bytes = vec![0u8; width * height * 3];
     let mut recent_frames = DMatrix::<f64>::zeros(width * height, N);
+    let mut gram = DMatrix::<f64>::zeros(N, N);
 
     let mut next_column = 0;
     let mut stored_frames = 0;
@@ -38,7 +38,7 @@ fn main() {
     camera.open_stream().unwrap();
 
     while window.is_open() && !window.is_key_down(Key::Escape) {
-        frame = camera.frame().unwrap();
+        let frame = camera.frame().unwrap();
         frame.decode_image_to_buffer::<RgbFormat>(&mut rgb_bytes).unwrap();
 
         let mut current_frame_column = recent_frames.column_mut(next_column);
@@ -55,6 +55,12 @@ fn main() {
             *gray_value = 0.299 * f64::from(red) + 0.587 * f64::from(green) + 0.114 * f64::from(blue);
             *display_pixel = (red << 16) | (green << 8) | blue;
         }
+
+        let new_dots = recent_frames.tr_mul(&recent_frames.column(next_column));
+        gram.set_column(next_column, &new_dots);
+        gram.set_row(next_column, &new_dots.transpose());
+
+        let newest = next_column;
         
         next_column = (next_column + 1) % N;
         if stored_frames < N {
