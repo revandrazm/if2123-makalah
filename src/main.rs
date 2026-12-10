@@ -4,9 +4,10 @@ use nokhwa::{
 
 use minifb::{Key, Window, WindowOptions};
 
-use nalgebra::DMatrix;
+use nalgebra::{DMatrix, SymmetricEigen};
 
 const N: usize = 30;
+const K: usize = 1;
 
 fn main() {
     let mut camera = Camera::new(
@@ -65,6 +66,14 @@ fn main() {
         next_column = (next_column + 1) % N;
         if stored_frames < N {
             stored_frames += 1;
+        }
+
+        if stored_frames == N {
+            let eigen = SymmetricEigen::new(gram.clone());
+
+            let mut order: Vec<usize> = (0..N).collect();
+            order.sort_by(|&a, &b| eigen.eigenvalues[b].total_cmp(&eigen.eigenvalues[a]));
+            let top_indices = &order[..K];
         }
 
         window
