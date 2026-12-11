@@ -8,8 +8,8 @@ use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
 const N: usize = 30;
 const K: usize = 1;
-const TAU: f64 = 25.0;
-const DILATION_RADIUS: usize = 6;
+const TAU: f64 = 20.0;
+const DILATION_RADIUS: usize = 7;
 
 
 fn main() {
@@ -147,25 +147,14 @@ fn main() {
                     mask_buffer[y * width + x] = count > 0;
                 }
             }
+        }
 
-            for ((rgb_pixel, display_pixel), &mask) in rgb_bytes
-                .chunks_exact(3)
-                .zip(display_buffer.iter_mut())
-                .zip(mask_buffer.iter())
-            {
-                if !mask {
-                    let red = u32::from(rgb_pixel[0]);
-                    let green = u32::from(rgb_pixel[1]);
-                    let blue = u32::from(rgb_pixel[2]);
-
-                    *display_pixel = (red << 16) | (green << 8) | (blue);
-                }
-            }
-        } else {
-            for (rgb_pixel, display_pixel) in rgb_bytes
-                .chunks_exact(3)
-                .zip(display_buffer.iter_mut())
-            {
+        for ((rgb_pixel, display_pixel), &mask) in rgb_bytes
+            .chunks_exact(3)
+            .zip(display_buffer.iter_mut())
+            .zip(mask_buffer.iter())
+        {
+            if !mask {
                 let red = u32::from(rgb_pixel[0]);
                 let green = u32::from(rgb_pixel[1]);
                 let blue = u32::from(rgb_pixel[2]);
