@@ -44,8 +44,14 @@ fn main() {
     camera.open_stream().unwrap();
 
     while window.is_open() && !window.is_key_down(Key::Escape) {
-        let frame = camera.frame().unwrap();
-        frame.decode_image_to_buffer::<RgbFormat>(&mut rgb_bytes).unwrap();
+        let Ok(frame) = camera.frame() else {
+            window.update();
+            continue;
+        };
+        if frame.decode_image_to_buffer::<RgbFormat>(&mut rgb_bytes).is_err() {
+            window.update();
+            continue;
+        }
 
         let mut current_frame_column = recent_frames.column_mut(next_column);
 
