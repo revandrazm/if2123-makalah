@@ -8,7 +8,9 @@ use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
 const N: usize = 30;
 const K: usize = 1;
-const TAU: f64 = 30.0;
+const TAU: f64 = 20.0;
+const DILATION_RADIUS: usize = 4;
+
 
 fn main() {
     let mut camera = Camera::new(
@@ -34,6 +36,7 @@ fn main() {
     let mut recent_frames = DMatrix::<f64>::zeros(width * height, N);
     let mut gram = DMatrix::<f64>::zeros(N, N);
     let mut mask_buffer = vec![false; width * height];
+    let mut dilation_buffer = vec![false; width * height];
 
     let mut next_column = 0;
     let mut stored_frames = 0;
@@ -96,6 +99,45 @@ fn main() {
 
             for (mask, &residue) in mask_buffer.iter_mut().zip(residual.iter()) {
                 *mask = residue.abs() > TAU;
+            }
+
+            for y in 0..height {
+                let row_start = y * width;
+                let mut count: usize = (0..=DILATION_RADIUS.min(width - 1))
+                    .map(|j| mask_buffer[row_start + j] as usize)
+                    .sum();
+
+                for x in 0..width {
+                    if x > 0 {
+                        if x + DILATION_RADIUS < width {
+                            count += mask_buffer[row_start + x + DILATION_RADIUS] as usize;
+                        }
+                        if x >= DILATION_RADIUS + 1 {
+                            count -= mask_buffer[row_start + x - DILATION_RADIUS - 1] as usize;
+                        }
+                    }
+
+                    dilation_buffer[row_start + x] = count > 0;
+                }
+            }
+
+            for x in 0..width {
+                let mut count: usize = (0..=DILATION_RADIUS.min(height - 1))
+                    .map(|j| dilation_buffer[j * width + x] as usize)
+                    .sum();
+
+                for y in 0..height {
+                    if y > 0 {
+                        if y + DILATION_RADIUS < height {
+                            count += dilation_buffer[(y + DILATION_RADIUS) * width + x] as usize;
+                        }
+                        if y >= DILATION_RADIUS + 1 {
+                            count -= dilation_buffer[(y - DILATION_RADIUS - 1) * width + x] as usize;
+                        }
+                    }
+
+                    mask_buffer[y * width + x] = count > 0;
+                }
             }
         }
 
