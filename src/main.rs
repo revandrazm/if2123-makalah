@@ -8,8 +8,8 @@ use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
 const N: usize = 30;
 const K: usize = 1;
-const TAU: f64 = 20.0;
-const DILATION_RADIUS: usize = 4;
+const TAU: f64 = 25.0;
+const DILATION_RADIUS: usize = 6;
 
 
 fn main() {
@@ -56,9 +56,8 @@ fn main() {
 
         let mut current_frame_column = recent_frames.column_mut(next_column);
 
-        for ((rgb_pixel, display_pixel), gray_value) in rgb_bytes
+        for (rgb_pixel, gray_value) in rgb_bytes
             .chunks_exact(3)
-            .zip(display_buffer.iter_mut())
             .zip(current_frame_column.iter_mut())
         {
             let red = u32::from(rgb_pixel[0]);
@@ -66,7 +65,6 @@ fn main() {
             let blue = u32::from(rgb_pixel[2]);
 
             *gray_value = 0.299 * f64::from(red) + 0.587 * f64::from(green) + 0.114 * f64::from(blue);
-            *display_pixel = (red << 16) | (green << 8) | blue;
         }
 
         let new_dots = recent_frames.tr_mul(&recent_frames.column(next_column));
@@ -148,6 +146,31 @@ fn main() {
 
                     mask_buffer[y * width + x] = count > 0;
                 }
+            }
+
+            for ((rgb_pixel, display_pixel), &mask) in rgb_bytes
+                .chunks_exact(3)
+                .zip(display_buffer.iter_mut())
+                .zip(mask_buffer.iter())
+            {
+                if !mask {
+                    let red = u32::from(rgb_pixel[0]);
+                    let green = u32::from(rgb_pixel[1]);
+                    let blue = u32::from(rgb_pixel[2]);
+
+                    *display_pixel = (red << 16) | (green << 8) | (blue);
+                }
+            }
+        } else {
+            for (rgb_pixel, display_pixel) in rgb_bytes
+                .chunks_exact(3)
+                .zip(display_buffer.iter_mut())
+            {
+                let red = u32::from(rgb_pixel[0]);
+                let green = u32::from(rgb_pixel[1]);
+                let blue = u32::from(rgb_pixel[2]);
+
+                *display_pixel = (red << 16) | (green << 8) | (blue);
             }
         }
 
