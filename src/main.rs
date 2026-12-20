@@ -14,6 +14,8 @@ const TAU: f64 = 20.0;
 const DILATION_RADIUS: usize = 7;
 
 fn main() {
+    let dual = std::env::args().any(|arg| arg == "--dual");
+
     let mut camera = Camera::new(
         CameraIndex::Index(0),
         RequestedFormat::new::<RgbFormat>(RequestedFormatType::HighestResolution(Resolution::new(
@@ -26,10 +28,15 @@ fn main() {
     let height = camera.resolution().height() as usize;
 
     let mut display_buffer = vec![0; width * height];
+    let mut side_by_side = vec![0; if dual { width * 2 * height } else { 0 }];
 
     let mut window = Window::new(
-        "Window - ESC to exit",
-        width,
+        if dual {
+            "Window - Dual Mode - ESC to exit"
+        } else {
+            "Window - ESC to exit"
+        },
+        if dual { width * 2 } else { width },
         height,
         WindowOptions::default(),
     )
@@ -173,9 +180,33 @@ fn main() {
             }
         }
 
-        window
-            .update_with_buffer(&display_buffer, width, height)
-            .unwrap();
+        if dual {
+            for ((row, rgb_row), display_row) in side_by_side
+                .chunks_exact_mut(width * 2)
+                .zip(rgb_bytes.chunks_exact(width * 3))
+                .zip(display_buffer.chunks_exact(width))
+            {
+                let (left, right) = row.split_at_mut(width);
+
+                for (pixel, rgb_pixel) in left.iter_mut().zip(rgb_row.chunks_exact(3)) {
+                    let red = u32::from(rgb_pixel[0]);
+                    let green = u32::from(rgb_pixel[1]);
+                    let blue = u32::from(rgb_pixel[2]);
+
+                    *pixel = (red << 16) | (green << 8) | (blue);
+                }
+
+                right.copy_from_slice(display_row);
+            }
+
+            window
+                .update_with_buffer(&side_by_side, width * 2, height)
+                .unwrap();
+        } else {
+            window
+                .update_with_buffer(&display_buffer, width, height)
+                .unwrap();
+        }
     }
 
     camera.stop_stream().unwrap();
