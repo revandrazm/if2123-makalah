@@ -1,5 +1,7 @@
 use nokhwa::{
-    Camera, pixel_format::RgbFormat, utils::{CameraIndex, RequestedFormat, RequestedFormatType, Resolution},
+    Camera,
+    pixel_format::RgbFormat,
+    utils::{CameraIndex, RequestedFormat, RequestedFormatType, Resolution},
 };
 
 use minifb::{Key, Window, WindowOptions};
@@ -11,12 +13,14 @@ const K: usize = 1;
 const TAU: f64 = 20.0;
 const DILATION_RADIUS: usize = 7;
 
-
 fn main() {
     let mut camera = Camera::new(
         CameraIndex::Index(0),
-        RequestedFormat::new::<RgbFormat>(RequestedFormatType::HighestResolution(Resolution::new(640, 480)))
-    ).unwrap();
+        RequestedFormat::new::<RgbFormat>(RequestedFormatType::HighestResolution(Resolution::new(
+            640, 480,
+        ))),
+    )
+    .unwrap();
 
     let width = camera.resolution().width() as usize;
     let height = camera.resolution().height() as usize;
@@ -28,7 +32,8 @@ fn main() {
         width,
         height,
         WindowOptions::default(),
-    ).unwrap();
+    )
+    .unwrap();
 
     window.set_target_fps(60);
 
@@ -49,7 +54,10 @@ fn main() {
             window.update();
             continue;
         };
-        if frame.decode_image_to_buffer::<RgbFormat>(&mut rgb_bytes).is_err() {
+        if frame
+            .decode_image_to_buffer::<RgbFormat>(&mut rgb_bytes)
+            .is_err()
+        {
             window.update();
             continue;
         }
@@ -64,7 +72,8 @@ fn main() {
             let green = u32::from(rgb_pixel[1]);
             let blue = u32::from(rgb_pixel[2]);
 
-            *gray_value = 0.299 * f64::from(red) + 0.587 * f64::from(green) + 0.114 * f64::from(blue);
+            *gray_value =
+                0.299 * f64::from(red) + 0.587 * f64::from(green) + 0.114 * f64::from(blue);
         }
 
         let new_dots = recent_frames.tr_mul(&recent_frames.column(next_column));
@@ -72,7 +81,7 @@ fn main() {
         gram.set_row(next_column, &new_dots.transpose());
 
         let newest = next_column;
-        
+
         next_column = (next_column + 1) % N;
         if stored_frames < N {
             stored_frames += 1;
@@ -140,7 +149,8 @@ fn main() {
                             count += dilation_buffer[(y + DILATION_RADIUS) * width + x] as usize;
                         }
                         if y >= DILATION_RADIUS + 1 {
-                            count -= dilation_buffer[(y - DILATION_RADIUS - 1) * width + x] as usize;
+                            count -=
+                                dilation_buffer[(y - DILATION_RADIUS - 1) * width + x] as usize;
                         }
                     }
 
